@@ -48,7 +48,7 @@ fun HomeScreen(hasApiKey: Boolean, onStart: (GameMode) -> Unit) {
   ) {
     Spacer(Modifier.height(24.dp))
     Row(verticalAlignment = Alignment.CenterVertically) {
-      Icon(painterResource(R.drawable.ic_movie), null, tint = Gold, modifier = Modifier.size(32.dp))
+      Icon(painterResource(R.drawable.ic_logo), null, tint = Gold, modifier = Modifier.size(36.dp))
       Spacer(Modifier.width(10.dp))
       Text("FRAMESHOT", style = marquee(42.sp))
     }
