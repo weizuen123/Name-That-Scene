@@ -48,9 +48,9 @@ fun HomeScreen(hasApiKey: Boolean, onStart: (GameMode) -> Unit) {
   ) {
     Spacer(Modifier.height(24.dp))
     Row(verticalAlignment = Alignment.CenterVertically) {
-      Icon(painterResource(R.drawable.ic_logo), null, tint = Gold, modifier = Modifier.size(36.dp))
-      Spacer(Modifier.width(10.dp))
-      Text("FRAMESHOT", style = marquee(42.sp))
+      Icon(painterResource(R.drawable.ic_logo), null, tint = Gold, modifier = Modifier.size(64.dp))
+      Spacer(Modifier.width(14.dp))
+      Text("NAME THAT\nSCENE", style = marquee(42.sp).copy(lineHeight = 40.sp))
     }
     Text("How well do you know your movies?", color = Muted)
     Spacer(Modifier.height(16.dp))
