@@ -36,16 +36,17 @@ data class GameUiState(
   val correctCount: Int = 0,
   val phase: Phase = Phase.Loading,
   val question: Question? = null,
-  /** Replays used this round; each one flashes the scene again. Always 0 in multiple-choice mode. */
+  /** Tries used this round: wrong guesses, plus replays in Flash mode. */
   val stage: Int = 0,
   val wrongGuesses: List<String> = emptyList(),
   val query: String = "",
   val suggestions: List<MovieSummary> = emptyList(),
-  val selectedChoiceId: Int? = null,
+  /** Suggestion the player picked; cleared as soon as they edit the text again. */
+  val selectedMovie: MovieSummary? = null,
   val roundPoints: Int = 0,
 ) {
   val pointsAvailable: Int
-    get() = if (mode == GameMode.Flash) GameRules.flashPoints(stage) else GameRules.CHOICE_POINTS
+    get() = GameRules.guessPoints(stage)
 
   val isLastStage: Boolean
     get() = stage >= GameRules.STAGES - 1
@@ -70,7 +71,7 @@ class GameViewModel(
   fun retry() = loadRound()
 
   fun onQueryChange(query: String) {
-    _state.update { it.copy(query = query) }
+    _state.update { it.copy(query = query, selectedMovie = null) }
     searchJob?.cancel()
     val trimmed = query.trim()
     if (trimmed.length < 2) {
@@ -92,20 +93,24 @@ class GameViewModel(
       }
   }
 
-  /** Guess by picking a search suggestion. */
-  fun guess(movie: MovieSummary) {
-    val s = _state.value
-    val answer = s.question?.movie ?: return
-    if (s.phase != Phase.Playing) return
-    if (movie.id == answer.id) winRound() else missGuess(movie.displayTitle)
+  /** Put a search suggestion in the box. The player still has to press Guess. */
+  fun selectSuggestion(movie: MovieSummary) {
+    if (_state.value.phase != Phase.Playing) return
+    searchJob?.cancel()
+    _state.update { it.copy(query = movie.displayTitle, selectedMovie = movie, suggestions = emptyList()) }
   }
 
-  /** Guess with whatever is typed in the box. */
-  fun guessTyped() {
+  /** Guess with the picked suggestion, or else with whatever is typed in the box. */
+  fun guess() {
     val s = _state.value
     val answer = s.question?.movie ?: return
     if (s.phase != Phase.Playing || s.query.isBlank()) return
-    if (GameRules.isTitleMatch(s.query, answer.title)) winRound() else missGuess(s.query.trim())
+    val picked = s.selectedMovie
+    when {
+      picked != null -> if (picked.id == answer.id) winRound() else missGuess(picked.displayTitle)
+      GameRules.isTitleMatch(s.query, answer.title) -> winRound()
+      else -> missGuess(s.query.trim())
+    }
   }
 
   /** Spend points to flash the scene again; on the last stage this gives up the round. */
@@ -114,13 +119,9 @@ class GameViewModel(
     missGuess(label = null)
   }
 
-  fun pickChoice(movieId: Int) {
-    val s = _state.value
-    val answer = s.question?.movie ?: return
-    if (s.phase != Phase.Playing) return
-    val correct = movieId == answer.id
-    _state.update { it.copy(selectedChoiceId = movieId) }
-    finishRound(correct, if (correct) GameRules.CHOICE_POINTS else 0)
+  fun giveUp() {
+    if (_state.value.phase != Phase.Playing) return
+    finishRound(correct = false, points = 0)
   }
 
   fun nextRound() {
@@ -145,7 +146,13 @@ class GameViewModel(
     } else {
       searchJob?.cancel()
       _state.update {
-        it.copy(stage = it.stage + 1, wrongGuesses = guesses, query = "", suggestions = emptyList())
+        it.copy(
+          stage = it.stage + 1,
+          wrongGuesses = guesses,
+          query = "",
+          suggestions = emptyList(),
+          selectedMovie = null,
+        )
       }
     }
   }
@@ -160,6 +167,7 @@ class GameViewModel(
         roundPoints = points,
         query = "",
         suggestions = emptyList(),
+        selectedMovie = null,
       )
     }
   }
@@ -174,7 +182,7 @@ class GameViewModel(
         wrongGuesses = emptyList(),
         query = "",
         suggestions = emptyList(),
-        selectedChoiceId = null,
+        selectedMovie = null,
         roundPoints = 0,
       )
     }

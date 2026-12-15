@@ -1,6 +1,8 @@
 package com.example.scenequiz.ui.game
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -18,7 +20,6 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
@@ -32,12 +33,18 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -55,7 +62,7 @@ fun GameScreen(viewModel: GameViewModel, onExit: () -> Unit) {
   Scaffold(
     topBar = {
       TopAppBar(
-        title = { Text(if (state.mode == GameMode.Flash) "Flash" else "Multiple choice") },
+        title = { Text(if (state.mode == GameMode.Flash) "Flash" else "Classic") },
         actions = { TextButton(onClick = onExit) { Text("Quit") } },
       )
     }
@@ -99,13 +106,10 @@ private fun Round(state: GameUiState, viewModel: GameViewModel) {
   SceneImage(
     url = question.imageUrl,
     flashId = state.stage,
-    alwaysVisible = roundOver != null || state.mode == GameMode.MultipleChoice,
+    alwaysVisible = roundOver != null || state.mode == GameMode.Classic,
   )
 
-  when (state.mode) {
-    GameMode.Flash -> FlashControls(state, viewModel, playing = roundOver == null)
-    GameMode.MultipleChoice -> ChoiceButtons(state, question.choices, question.movie.id, viewModel)
-  }
+  GuessControls(state, viewModel, playing = roundOver == null)
 
   if (roundOver != null) {
     RoundResult(state, roundOver.correct, question.movie)
@@ -117,7 +121,7 @@ private fun Round(state: GameUiState, viewModel: GameViewModel) {
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun FlashControls(state: GameUiState, viewModel: GameViewModel, playing: Boolean) {
+private fun GuessControls(state: GameUiState, viewModel: GameViewModel, playing: Boolean) {
   if (state.wrongGuesses.isNotEmpty()) {
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
       state.wrongGuesses.forEach { SuggestionChip(onClick = {}, label = { Text("✗ $it") }) }
@@ -126,66 +130,52 @@ private fun FlashControls(state: GameUiState, viewModel: GameViewModel, playing:
   if (!playing) return
 
   Text(
-    "Flash ${state.stage + 1}/${GameRules.STAGES} · worth ${state.pointsAvailable} pts",
+    "${if (state.mode == GameMode.Flash) "Flash" else "Try"} ${state.stage + 1}/${GameRules.STAGES} · worth ${state.pointsAvailable} pts",
     style = MaterialTheme.typography.bodyMedium,
     color = MaterialTheme.colorScheme.onSurfaceVariant,
   )
-  OutlinedTextField(
-    value = state.query,
-    onValueChange = viewModel::onQueryChange,
-    label = { Text("Which movie is this?") },
-    singleLine = true,
-    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-    keyboardActions = KeyboardActions(onDone = { viewModel.guessTyped() }),
-    modifier = Modifier.fillMaxWidth(),
-  )
-  if (state.suggestions.isNotEmpty()) {
-    OutlinedCard(Modifier.fillMaxWidth()) {
-      state.suggestions.forEachIndexed { i, movie ->
-        if (i > 0) HorizontalDivider()
-        Text(
-          movie.displayTitle,
-          modifier = Modifier.fillMaxWidth().clickable { viewModel.guess(movie) }.padding(14.dp),
-        )
+  // When suggestions arrive, scroll the field and its suggestions up above the keyboard.
+  val guessArea = remember { BringIntoViewRequester() }
+  LaunchedEffect(state.suggestions) {
+    if (state.suggestions.isNotEmpty()) guessArea.bringIntoView()
+  }
+  Column(
+    Modifier.fillMaxWidth().bringIntoViewRequester(guessArea),
+    verticalArrangement = Arrangement.spacedBy(12.dp),
+  ) {
+    // TextFieldValue so the cursor jumps to the end when a suggestion fills the box.
+    var field by remember { mutableStateOf(TextFieldValue(state.query)) }
+    if (field.text != state.query) field = TextFieldValue(state.query, TextRange(state.query.length))
+    OutlinedTextField(
+      value = field,
+      onValueChange = {
+        field = it
+        if (it.text != state.query) viewModel.onQueryChange(it.text)
+      },
+      label = { Text("Which movie is this?") },
+      singleLine = true,
+      keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+      keyboardActions = KeyboardActions(onDone = { viewModel.guess() }),
+      modifier = Modifier.fillMaxWidth(),
+    )
+    if (state.suggestions.isNotEmpty()) {
+      OutlinedCard(Modifier.fillMaxWidth()) {
+        state.suggestions.forEachIndexed { i, movie ->
+          if (i > 0) HorizontalDivider()
+          Text(
+            movie.displayTitle,
+            modifier = Modifier.fillMaxWidth().clickable { viewModel.selectSuggestion(movie) }.padding(14.dp),
+          )
+        }
       }
     }
   }
   Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-    Button(onClick = viewModel::guessTyped, enabled = state.query.isNotBlank()) { Text("Guess") }
-    OutlinedButton(onClick = viewModel::showAgain) {
-      Text(if (state.isLastStage) "Give up" else "Show again")
-    }
-  }
-}
-
-@Composable
-private fun ChoiceButtons(
-  state: GameUiState,
-  choices: List<MovieSummary>,
-  answerId: Int,
-  viewModel: GameViewModel,
-) {
-  val answered = state.phase is Phase.RoundOver
-  choices.forEach { movie ->
-    val colors =
-      when {
-        !answered -> ButtonDefaults.outlinedButtonColors()
-        movie.id == answerId ->
-          ButtonDefaults.outlinedButtonColors(containerColor = CorrectGreen, contentColor = Color.White)
-        movie.id == state.selectedChoiceId ->
-          ButtonDefaults.outlinedButtonColors(
-            containerColor = MaterialTheme.colorScheme.error,
-            contentColor = MaterialTheme.colorScheme.onError,
-          )
-        else -> ButtonDefaults.outlinedButtonColors()
-      }
-    OutlinedButton(
-      onClick = { viewModel.pickChoice(movie.id) },
-      enabled = !answered || movie.id == answerId || movie.id == state.selectedChoiceId,
-      colors = colors,
-      modifier = Modifier.fillMaxWidth(),
-    ) {
-      Text(movie.displayTitle)
+    Button(onClick = viewModel::guess, enabled = state.query.isNotBlank()) { Text("Guess") }
+    if (state.mode == GameMode.Flash && !state.isLastStage) {
+      OutlinedButton(onClick = viewModel::showAgain) { Text("Show again") }
+    } else {
+      OutlinedButton(onClick = viewModel::giveUp) { Text("Give up") }
     }
   }
 }

@@ -48,16 +48,16 @@ fun HomeScreen(hasApiKey: Boolean, onStart: (GameMode) -> Unit) {
     }
 
     ModeCard(
+      title = "Classic",
+      body = "See the scene and type the movie. Each wrong guess costs 100 points.",
+      enabled = hasApiKey,
+      onClick = { onStart(GameMode.Classic) },
+    )
+    ModeCard(
       title = "Flash",
       body = "The scene shows for one second, then it's gone. Each wrong guess or replay flashes it again. Fewer replays, more points.",
       enabled = hasApiKey,
       onClick = { onStart(GameMode.Flash) },
-    )
-    ModeCard(
-      title = "Multiple choice",
-      body = "See the whole scene and pick the right title from four.",
-      enabled = hasApiKey,
-      onClick = { onStart(GameMode.MultipleChoice) },
     )
 
     Spacer(Modifier.height(8.dp))

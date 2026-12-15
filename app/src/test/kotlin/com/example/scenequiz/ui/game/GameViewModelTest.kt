@@ -26,7 +26,7 @@ class GameViewModelTest {
 
       override suspend fun nextQuestion(excludeIds: Set<Int>): Question {
         val answer = movies[served++ % movies.size]
-        return Question(answer, "https://example.test/$served.jpg", movies)
+        return Question(answer, "https://example.test/$served.jpg")
       }
 
       override suspend fun search(query: String): List<MovieSummary> = movies
@@ -41,7 +41,10 @@ class GameViewModelTest {
     val vm = GameViewModel(GameMode.Flash, repo, totalRounds = 2)
     assertEquals(Phase.Playing, vm.state.value.phase)
 
-    vm.guess(movies[0])
+    vm.selectSuggestion(movies[0])
+    assertEquals(Phase.Playing, vm.state.value.phase) // picking only fills the box
+    assertEquals("Movie 1 (2000)", vm.state.value.query)
+    vm.guess()
 
     assertEquals(Phase.RoundOver(correct = true), vm.state.value.phase)
     assertEquals(500, vm.state.value.score)
@@ -51,9 +54,10 @@ class GameViewModelTest {
   fun flashMode_wrongGuessFlashesAgainAndLowersPoints() {
     val vm = GameViewModel(GameMode.Flash, repo, totalRounds = 2)
 
-    vm.guess(movies[1])
+    vm.selectSuggestion(movies[1])
+    vm.guess()
     vm.onQueryChange("movie 1")
-    vm.guessTyped()
+    vm.guess()
 
     assertEquals(listOf("Movie 2 (2000)"), vm.state.value.wrongGuesses)
     assertEquals(400, vm.state.value.score)
@@ -70,19 +74,23 @@ class GameViewModelTest {
   }
 
   @Test
-  fun choiceMode_playsAllRoundsThenGameOver() {
-    val vm = GameViewModel(GameMode.MultipleChoice, repo, totalRounds = 2)
+  fun classicMode_giveUpThenCorrectGuessPlaysAllRoundsThenGameOver() {
+    val vm = GameViewModel(GameMode.Classic, repo, totalRounds = 2)
 
-    vm.pickChoice(1) // correct
+    vm.selectSuggestion(movies[2]) // wrong, answer is movie 1
+    vm.guess()
+    vm.giveUp()
+    assertEquals(Phase.RoundOver(correct = false), vm.state.value.phase)
     vm.nextRound()
     assertEquals(2, vm.state.value.round)
     assertTrue(vm.state.value.phase == Phase.Playing)
-    vm.pickChoice(1) // wrong, answer is movie 2
+    vm.selectSuggestion(movies[1]) // correct on the first try
+    vm.guess()
     vm.nextRound()
 
     val s = vm.state.value
     assertEquals(Phase.GameOver, s.phase)
-    assertEquals(GameRules.CHOICE_POINTS, s.score)
+    assertEquals(500, s.score)
     assertEquals(1, s.correctCount)
   }
 }

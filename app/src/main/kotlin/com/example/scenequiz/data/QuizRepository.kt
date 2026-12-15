@@ -3,12 +3,7 @@ package com.example.scenequiz.data
 import kotlin.coroutines.cancellation.CancellationException
 import kotlin.random.Random
 
-data class Question(
-  val movie: MovieSummary,
-  val imageUrl: String,
-  /** Four shuffled options, one of them [movie]. Used by multiple-choice mode. */
-  val choices: List<MovieSummary>,
-)
+data class Question(val movie: MovieSummary, val imageUrl: String)
 
 interface QuizRepository {
   suspend fun nextQuestion(excludeIds: Set<Int>): Question
@@ -27,7 +22,7 @@ class TmdbQuizRepository(private val api: TmdbApi, private val random: Random = 
           it.backdropPath != null && it.title.isNotBlank()
         }
       val candidates = movies.filter { it.id !in excludeIds }
-      if (candidates.isEmpty() || movies.size < CHOICE_COUNT) return@repeat
+      if (candidates.isEmpty()) return@repeat
 
       val answer = candidates.random(random)
       val stills = stillsFor(answer)
@@ -35,8 +30,7 @@ class TmdbQuizRepository(private val api: TmdbApi, private val random: Random = 
       val path =
         stills.filter { it != answer.backdropPath }.ifEmpty { stills }.ifEmpty { listOfNotNull(answer.backdropPath) }
           .random(random)
-      val decoys = movies.filter { it.id != answer.id }.shuffled(random).take(CHOICE_COUNT - 1)
-      return Question(answer, TmdbApi.imageUrl(path), (decoys + answer).shuffled(random))
+      return Question(answer, TmdbApi.imageUrl(path))
     }
     throw IllegalStateException("Could not find a movie. Check your connection and try again.")
   }
@@ -56,7 +50,6 @@ class TmdbQuizRepository(private val api: TmdbApi, private val random: Random = 
   private companion object {
     const val POOL_PAGES = 25 // 25 pages x 20 = the 500 most-voted movies
     const val MAX_ATTEMPTS = 3
-    const val CHOICE_COUNT = 4
     const val SEARCH_LIMIT = 6
   }
 }

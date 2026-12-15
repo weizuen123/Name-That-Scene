@@ -3,22 +3,22 @@ package com.example.scenequiz.game
 import java.text.Normalizer
 
 enum class GameMode {
+  /** Scene stays on screen; type the title. */
+  Classic,
+  /** Scene shows for [GameRules.FLASH_MS], then hides; type the title. */
   Flash,
-  MultipleChoice,
 }
 
 object GameRules {
   const val TOTAL_ROUNDS = 10
-  const val CHOICE_POINTS = 300
-
   /** How long the scene stays on screen each time it flashes. */
   const val FLASH_MS = 1_000L
 
-  /** Flashes per round: the first one plus up to four replays. */
+  /** Tries per round. Each wrong guess (or, in Flash, each replay) uses one. */
   const val STAGES = 5
 
-  /** Points for a correct guess after [stage] replays (0-based): 500, 400, ... 100. */
-  fun flashPoints(stage: Int): Int = (STAGES - stage).coerceAtLeast(0) * 100
+  /** Points for a correct guess after [stage] tries used (0-based): 500, 400, ... 100. */
+  fun guessPoints(stage: Int): Int = (STAGES - stage).coerceAtLeast(0) * 100
 
   /** Loose title match for typed guesses: ignores case, accents, punctuation and a leading "the". */
   fun isTitleMatch(guess: String, title: String): Boolean {
