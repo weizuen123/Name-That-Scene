@@ -22,6 +22,7 @@ class GameRulesTest {
 
   @Test
   fun guessPoints_dropBy100PerTry() {
-    assertEquals(listOf(500, 400, 300, 200, 100), (0 until GameRules.STAGES).map(GameRules::guessPoints))
+    assertEquals(listOf(300, 200, 100), (0 until 3).map { GameRules.guessPoints(GameMode.Classic, it) })
+    assertEquals(listOf(500, 400, 300, 200, 100), (0 until 5).map { GameRules.guessPoints(GameMode.Flash, it) })
   }
 }

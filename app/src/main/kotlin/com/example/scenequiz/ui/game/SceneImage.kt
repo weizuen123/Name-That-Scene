@@ -5,11 +5,14 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -24,8 +27,11 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
+import com.example.scenequiz.R
 import com.example.scenequiz.game.GameRules
 import kotlinx.coroutines.delay
 
@@ -55,7 +61,7 @@ fun SceneImage(
     modifier
       .fillMaxWidth()
       .aspectRatio(16f / 9f)
-      .clip(RoundedCornerShape(12.dp))
+      .clip(RoundedCornerShape(14.dp))
       .background(Color.Black),
     contentAlignment = Alignment.Center,
   ) {
@@ -80,9 +86,12 @@ fun SceneImage(
         onSuccess = { loaded = true },
         modifier = Modifier.fillMaxSize().alpha(0f),
       )
-      CircularProgressIndicator(color = Color.White)
+      CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)
     } else if (!alwaysVisible && !flashing) {
-      Text("?", style = MaterialTheme.typography.displayLarge, color = Color.White.copy(alpha = 0.4f))
+      Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Icon(painterResource(R.drawable.ic_bolt), null, tint = Color(0xFF555555), modifier = Modifier.size(30.dp))
+        Text("Blink and you'll miss it", color = Color(0xFF6E6E6E), fontSize = 12.sp)
+      }
     }
   }
 }

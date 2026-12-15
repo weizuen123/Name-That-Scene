@@ -46,10 +46,13 @@ data class GameUiState(
   val roundPoints: Int = 0,
 ) {
   val pointsAvailable: Int
-    get() = GameRules.guessPoints(stage)
+    get() = GameRules.guessPoints(mode, stage)
+
+  val tries: Int
+    get() = GameRules.tries(mode)
 
   val isLastStage: Boolean
-    get() = stage >= GameRules.STAGES - 1
+    get() = stage >= tries - 1
 }
 
 class GameViewModel(

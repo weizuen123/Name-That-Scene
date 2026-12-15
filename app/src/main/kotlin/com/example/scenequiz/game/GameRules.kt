@@ -15,10 +15,14 @@ object GameRules {
   const val FLASH_MS = 1_000L
 
   /** Tries per round. Each wrong guess (or, in Flash, each replay) uses one. */
-  const val STAGES = 5
+  fun tries(mode: GameMode): Int =
+    when (mode) {
+      GameMode.Classic -> 3
+      GameMode.Flash -> 5
+    }
 
-  /** Points for a correct guess after [stage] tries used (0-based): 500, 400, ... 100. */
-  fun guessPoints(stage: Int): Int = (STAGES - stage).coerceAtLeast(0) * 100
+  /** Points for a correct guess after [stage] tries used (0-based): 100 per try left. */
+  fun guessPoints(mode: GameMode, stage: Int): Int = (tries(mode) - stage).coerceAtLeast(0) * 100
 
   /** Loose title match for typed guesses: ignores case, accents, punctuation and a leading "the". */
   fun isTitleMatch(guess: String, title: String): Boolean {

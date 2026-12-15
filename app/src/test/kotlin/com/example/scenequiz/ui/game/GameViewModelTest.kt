@@ -67,7 +67,7 @@ class GameViewModelTest {
   fun flashMode_givingUpOnLastStageEndsRoundWithNoPoints() {
     val vm = GameViewModel(GameMode.Flash, repo, totalRounds = 2)
 
-    repeat(GameRules.STAGES) { vm.showAgain() }
+    repeat(GameRules.tries(GameMode.Flash)) { vm.showAgain() }
 
     assertEquals(Phase.RoundOver(correct = false), vm.state.value.phase)
     assertEquals(0, vm.state.value.score)
@@ -90,7 +90,7 @@ class GameViewModelTest {
 
     val s = vm.state.value
     assertEquals(Phase.GameOver, s.phase)
-    assertEquals(500, s.score)
+    assertEquals(300, s.score) // Classic: 3 tries, so a first-try hit is 300
     assertEquals(1, s.correctCount)
   }
 }
