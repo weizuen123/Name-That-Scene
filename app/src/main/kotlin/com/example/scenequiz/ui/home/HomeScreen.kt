@@ -3,8 +3,11 @@ package com.example.scenequiz.ui.home
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -12,7 +15,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -23,7 +28,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
@@ -51,6 +55,9 @@ fun HomeScreen(
   accountBusy: Boolean,
   onStart: (GameMode) -> Unit,
   onDaily: () -> Unit,
+  onDuels: () -> Unit,
+  onLive: () -> Unit,
+  onWeekly: () -> Unit,
   onSignIn: () -> Unit,
   onAccount: () -> Unit,
   onRetryAccount: () -> Unit,
@@ -58,7 +65,8 @@ fun HomeScreen(
   Column(
     Modifier.fillMaxSize()
       .safeDrawingPadding()
-      .padding(horizontal = 24.dp, vertical = 16.dp),
+      .verticalScroll(rememberScrollState())
+      .padding(horizontal = 24.dp, vertical = 12.dp),
     verticalArrangement = Arrangement.spacedBy(14.dp),
   ) {
     AccountButton(account, accountBusy, onSignIn, onAccount, onRetryAccount)
@@ -68,7 +76,7 @@ fun HomeScreen(
       Text("NAME THAT\nSCENE", style = marquee(42.sp).copy(lineHeight = 40.sp))
     }
     Text("How well do you know your movies?", color = Muted)
-    Spacer(Modifier.height(16.dp))
+    Spacer(Modifier.height(4.dp))
 
     if (!hasApiKey) {
       Surface(color = MissRedBg, shape = RoundedCornerShape(12.dp)) {
@@ -88,18 +96,6 @@ fun HomeScreen(
       enabled = hasApiKey,
       onClick = { onStart(GameMode.Classic) },
     )
-    val signedIn = account is AccountState.SignedIn
-    ModeCard(
-      title = "DAILY",
-      body =
-        if (signedIn) "Same 10 scenes for everyone today. One go. Beat your friends."
-        else "Sign in to play today's challenge with friends.",
-      icon = R.drawable.ic_today,
-      featured = false,
-      enabled = hasApiKey && !accountBusy,
-      onClick = if (signedIn) onDaily else onSignIn,
-      borderColor = Gold,
-    )
     ModeCard(
       title = "FLASH",
       body = "One second. Then it's gone.",
@@ -109,7 +105,23 @@ fun HomeScreen(
       onClick = { onStart(GameMode.Flash) },
     )
 
-    Spacer(Modifier.weight(1f))
+    // Friend modes need an account: signed out, each tile asks to sign in.
+    val signedIn = account is AccountState.SignedIn
+    val friendsEnabled = hasApiKey && !accountBusy
+    Spacer(Modifier.height(4.dp))
+    Text(if (signedIn) "WITH FRIENDS" else "WITH FRIENDS: SIGN IN TO PLAY", style = marquee(14.sp), color = Muted)
+    Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+      FriendTile("DAILY", "Same 10 for everyone", R.drawable.ic_today, friendsEnabled, if (signedIn) onDaily else onSignIn)
+      FriendTile("DUEL", "Same scenes, your own time", R.drawable.ic_duel, friendsEnabled, if (signedIn) onDuels else onSignIn)
+      FriendTile("LIVE", "Head to head, right now", R.drawable.ic_live, friendsEnabled, if (signedIn) onLive else onSignIn)
+    }
+    TextButton(onClick = if (signedIn) onWeekly else onSignIn, enabled = friendsEnabled) {
+      Icon(painterResource(R.drawable.ic_leaderboard), null, tint = Gold, modifier = Modifier.size(18.dp))
+      Spacer(Modifier.width(8.dp))
+      Text("This week's leaderboard", color = Gold)
+    }
+
+    Spacer(Modifier.height(12.dp))
     // Attribution required by the TMDB API terms of use.
     Text(
       "This product uses the TMDB API but is not endorsed or certified by TMDB.",
@@ -129,7 +141,6 @@ private fun ModeCard(
   featured: Boolean,
   enabled: Boolean,
   onClick: () -> Unit,
-  borderColor: Color = Line,
 ) {
   val content = if (featured) OnGold else MaterialTheme.colorScheme.onSurface
   Surface(
@@ -138,7 +149,7 @@ private fun ModeCard(
     color = if (featured) Gold else Panel,
     contentColor = content,
     shape = RoundedCornerShape(16.dp),
-    border = if (featured) null else BorderStroke(1.dp, borderColor),
+    border = if (featured) null else BorderStroke(1.dp, Line),
     modifier = Modifier.fillMaxWidth().alpha(if (enabled) 1f else 0.4f),
   ) {
     Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -147,6 +158,24 @@ private fun ModeCard(
         Icon(painterResource(icon), null, tint = if (featured) OnGold else Gold)
       }
       Text(body, color = if (featured) OnGold else Muted, fontSize = 14.sp)
+    }
+  }
+}
+
+@Composable
+private fun RowScope.FriendTile(title: String, body: String, icon: Int, enabled: Boolean, onClick: () -> Unit) {
+  Surface(
+    onClick = onClick,
+    enabled = enabled,
+    color = Panel,
+    shape = RoundedCornerShape(14.dp),
+    border = BorderStroke(1.dp, Gold),
+    modifier = Modifier.weight(1f).fillMaxHeight().alpha(if (enabled) 1f else 0.4f),
+  ) {
+    Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+      Icon(painterResource(icon), null, tint = Gold, modifier = Modifier.size(22.dp))
+      Text(title, style = marquee(20.sp))
+      Text(body, color = Muted, fontSize = 12.sp, lineHeight = 15.sp)
     }
   }
 }
@@ -186,6 +215,9 @@ private fun HomeScreenPreview() {
       accountBusy = false,
       onStart = {},
       onDaily = {},
+      onDuels = {},
+      onLive = {},
+      onWeekly = {},
       onSignIn = {},
       onAccount = {},
       onRetryAccount = {},

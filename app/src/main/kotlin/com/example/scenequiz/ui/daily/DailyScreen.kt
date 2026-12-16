@@ -16,8 +16,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -29,14 +27,13 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.example.scenequiz.R
-import com.example.scenequiz.data.DailyScore
 import com.example.scenequiz.game.GameRules
+import com.example.scenequiz.ui.common.CloseButton
+import com.example.scenequiz.ui.common.ScoreRow
+import com.example.scenequiz.ui.common.ToggleTab
 import com.example.scenequiz.ui.game.GoldButton
 import com.example.scenequiz.ui.theme.Gold
 import com.example.scenequiz.ui.theme.Line
@@ -58,9 +55,7 @@ fun DailyScreen(viewModel: DailyViewModel, myUid: String, onPlay: (date: String)
     Modifier.fillMaxSize().safeDrawingPadding().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp),
     verticalArrangement = Arrangement.spacedBy(12.dp),
   ) {
-    IconButton(onClick = onExit, modifier = Modifier.padding(top = 4.dp)) {
-      Icon(painterResource(R.drawable.ic_close), "Close", tint = Paper)
-    }
+    CloseButton(onExit)
     Text("DAILY CHALLENGE", style = marquee(28.sp))
     Text(state.date, color = Muted)
 
@@ -73,15 +68,16 @@ fun DailyScreen(viewModel: DailyViewModel, myUid: String, onPlay: (date: String)
 
     Spacer(Modifier.height(8.dp))
     Row(horizontalArrangement = Arrangement.spacedBy(20.dp)) {
-      Tab("FRIENDS", selected = showFriends) { showFriends = true }
-      Tab("EVERYONE", selected = !showFriends) { showFriends = false }
+      ToggleTab("FRIENDS", selected = showFriends) { showFriends = true }
+      ToggleTab("EVERYONE", selected = !showFriends) { showFriends = false }
     }
     val board = if (showFriends) state.friends else state.everyone
     when {
       state.loading && board.isEmpty() -> CircularProgressIndicator(color = Gold, modifier = Modifier.size(28.dp))
       board.isEmpty() ->
         Text(if (showFriends) "None of your friends have finished today's challenge yet." else "Nobody has finished today's challenge yet.", color = Muted)
-      else -> board.forEachIndexed { i, score -> BoardRow(rank = i + 1, score = score, isMe = score.uid == myUid) }
+      else ->
+        board.forEachIndexed { i, s -> ScoreRow(rank = i + 1, name = s.name, score = s.score, isMe = s.uid == myUid) }
     }
     Spacer(Modifier.height(16.dp))
   }
@@ -119,29 +115,6 @@ private fun MyEntry(state: DailyUiState, onPlay: () -> Unit) {
         }
         else -> Text("You left today's challenge before the end, so there's no score. Come back tomorrow.", color = Paper)
       }
-    }
-  }
-}
-
-@Composable
-private fun Tab(text: String, selected: Boolean, onClick: () -> Unit) {
-  TextButton(onClick = onClick) {
-    Text(text, style = marquee(16.sp), color = if (selected) Gold else Muted)
-  }
-}
-
-@Composable
-private fun BoardRow(rank: Int, score: DailyScore, isMe: Boolean) {
-  Surface(color = Panel, shape = RoundedCornerShape(12.dp), border = if (isMe) BorderStroke(1.dp, Gold) else null) {
-    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-      Text("$rank", style = marquee(18.sp), color = Muted, modifier = Modifier.width(32.dp))
-      Text(
-        if (isMe) "${score.name} (you)" else score.name,
-        color = Paper,
-        fontWeight = if (isMe) FontWeight.Bold else FontWeight.Normal,
-        modifier = Modifier.weight(1f),
-      )
-      Text("%,d".format(score.score), style = marquee(20.sp), color = Gold)
     }
   }
 }

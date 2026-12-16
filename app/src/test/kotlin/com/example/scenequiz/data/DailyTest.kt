@@ -1,5 +1,6 @@
 package com.example.scenequiz.data
 
+import com.example.scenequiz.game.GameMode
 import kotlin.random.Random
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -19,7 +20,7 @@ class DailyTest {
 
   @Test
   fun dailyQuiz_servesScenesInOrderAndSearchesTmdb() = runTest {
-    val repo = DailyQuizRepository(scenes = { scenes }, searcher = searcher)
+    val repo = FixedQuizRepository(scenes = { scenes }, searcher = searcher)
 
     assertEquals(1, repo.nextQuestion(emptySet()).movie.id)
     assertEquals(2, repo.nextQuestion(setOf(1)).movie.id)
@@ -31,6 +32,14 @@ class DailyTest {
   fun dailyDate_isUtcDay() {
     // 2026-12-15 23:30 in Malaysia is still 15:30 UTC on the 15th.
     assertEquals("2026-12-15", DailyDate.today(1_797_348_600_000L))
+  }
+
+  @Test
+  fun week_isIsoWeekInUtc() {
+    assertEquals("2026-W51", Week.id(1_797_435_000_000L)) // Wed 16 Dec 2026
+    assertEquals("2026-W53", Week.id(1_798_761_600_000L)) // Fri 1 Jan 2027 still counts as 2026
+    assertEquals("2027-W01", Week.id(1_799_020_800_000L)) // Mon 4 Jan 2027
+    assertEquals("2026-W51-flash", Week.board(GameMode.Flash, 1_797_435_000_000L))
   }
 
   @Test

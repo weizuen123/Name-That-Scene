@@ -22,17 +22,26 @@ import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
 import com.example.scenequiz.data.AccountRepository
 import com.example.scenequiz.data.DailyDate
-import com.example.scenequiz.data.DailyQuizRepository
 import com.example.scenequiz.data.DailyRepository
+import com.example.scenequiz.data.DuelRepository
+import com.example.scenequiz.data.FixedQuizRepository
+import com.example.scenequiz.data.LiveRepository
 import com.example.scenequiz.data.Profile
 import com.example.scenequiz.data.TmdbApi
 import com.example.scenequiz.data.TmdbQuizRepository
+import com.example.scenequiz.data.WeeklyRepository
 import com.example.scenequiz.game.GameMode
 import com.example.scenequiz.ui.account.AccountScreen
 import com.example.scenequiz.ui.account.AccountState
 import com.example.scenequiz.ui.account.AccountViewModel
 import com.example.scenequiz.ui.daily.DailyScreen
 import com.example.scenequiz.ui.daily.DailyViewModel
+import com.example.scenequiz.ui.duel.DuelsScreen
+import com.example.scenequiz.ui.duel.DuelsViewModel
+import com.example.scenequiz.ui.live.LiveScreen
+import com.example.scenequiz.ui.live.LiveViewModel
+import com.example.scenequiz.ui.weekly.WeeklyScreen
+import com.example.scenequiz.ui.weekly.WeeklyViewModel
 import com.example.scenequiz.ui.game.GameScreen
 import com.example.scenequiz.ui.game.GameViewModel
 import com.example.scenequiz.ui.home.HomeScreen
@@ -46,6 +55,9 @@ fun MainNavigation() {
   val repository = remember(apiKey) { TmdbQuizRepository(TmdbApi(apiKey)) }
   val accountRepository = remember { AccountRepository() }
   val dailyRepository = remember(repository) { DailyRepository(repository) }
+  val duelRepository = remember(repository) { DuelRepository(repository) }
+  val weeklyRepository = remember { WeeklyRepository() }
+  val liveRepository = remember(repository) { LiveRepository(repository) }
 
   // Sign-in state for the whole app: lives as long as the activity.
   val accountViewModel = viewModel { AccountViewModel(accountRepository) }
@@ -69,13 +81,24 @@ fun MainNavigation() {
             accountBusy = accountBusy,
             onStart = { mode -> backStack.add(Game(mode)) },
             onDaily = { backStack.add(Daily) },
+            onDuels = { backStack.add(Duels) },
+            onLive = { backStack.add(Live) },
+            onWeekly = { backStack.add(Weekly) },
             onSignIn = { accountViewModel.signIn(context) },
             onAccount = { backStack.add(Account) },
             onRetryAccount = accountViewModel::retry,
           )
         }
         entry<Game> { key ->
-          val vm = viewModel { GameViewModel(key.mode, repository) }
+          // Signed-in players' finished games count towards this week's leaderboard.
+          val profile = (account as? AccountState.SignedIn)?.profile
+          val vm = viewModel {
+            GameViewModel(
+              key.mode,
+              repository,
+              onGameOver = { score, _ -> profile?.let { weeklyRepository.submit(key.mode, it, score) } },
+            )
+          }
           GameScreen(viewModel = vm, onExit = { backStack.removeLastOrNull() })
         }
         entry<Daily> {
@@ -94,11 +117,47 @@ fun MainNavigation() {
             val vm = viewModel {
               GameViewModel(
                 GameMode.Classic,
-                DailyQuizRepository(scenes = { dailyRepository.scenes(key.date) }, searcher = repository),
+                FixedQuizRepository(scenes = { dailyRepository.scenes(key.date) }, searcher = repository),
                 onGameOver = { score, correct -> dailyRepository.finish(key.date, profile.uid, score, correct) },
               )
             }
             GameScreen(viewModel = vm, onExit = { backStack.removeLastOrNull() })
+          }
+        }
+        entry<Duels> {
+          SignedInOnly(account, onSignedOut = { backStack.removeLastOrNull() }) { profile ->
+            val vm = viewModel { DuelsViewModel(profile, duelRepository, accountRepository) }
+            DuelsScreen(
+              viewModel = vm,
+              myUid = profile.uid,
+              onOpenGame = { id -> backStack.add(DuelGame(id)) },
+              onAddFriends = { backStack.add(Account) },
+              onExit = { backStack.removeLastOrNull() },
+            )
+          }
+        }
+        entry<DuelGame> { key ->
+          SignedInOnly(account, onSignedOut = { backStack.removeLastOrNull() }) { profile ->
+            val vm = viewModel {
+              GameViewModel(
+                GameMode.Classic,
+                FixedQuizRepository(scenes = { duelRepository.scenes(key.duelId) }, searcher = repository),
+                onGameOver = { score, correct -> duelRepository.finish(key.duelId, profile.uid, score, correct) },
+              )
+            }
+            GameScreen(viewModel = vm, onExit = { backStack.removeLastOrNull() })
+          }
+        }
+        entry<Weekly> {
+          SignedInOnly(account, onSignedOut = { backStack.removeLastOrNull() }) { profile ->
+            val vm = viewModel { WeeklyViewModel(profile, weeklyRepository, accountRepository) }
+            WeeklyScreen(viewModel = vm, myUid = profile.uid, onExit = { backStack.removeLastOrNull() })
+          }
+        }
+        entry<Live> {
+          SignedInOnly(account, onSignedOut = { backStack.removeLastOrNull() }) { profile ->
+            val vm = viewModel { LiveViewModel(profile, liveRepository, repository) }
+            LiveScreen(viewModel = vm, myUid = profile.uid, onExit = { backStack.removeLastOrNull() })
           }
         }
         entry<Account> {

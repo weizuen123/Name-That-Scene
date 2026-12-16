@@ -13,3 +13,11 @@ import kotlinx.serialization.Serializable
 @Serializable data class DailyGame(val date: String) : NavKey
 
 @Serializable data object Account : NavKey
+
+@Serializable data object Duels : NavKey
+
+@Serializable data class DuelGame(val duelId: String) : NavKey
+
+@Serializable data object Weekly : NavKey
+
+@Serializable data object Live : NavKey

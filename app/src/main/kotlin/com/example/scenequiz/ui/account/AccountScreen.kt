@@ -156,7 +156,7 @@ fun AccountScreen(profile: Profile, viewModel: AccountViewModel, onExit: () -> U
       title = { Text("Delete your account?") },
       text = {
         Text(
-          "This deletes your profile, friends and scores. It can't be undone. " +
+          "This deletes your profile, friends, scores, duels and matches. It can't be undone. " +
             "Google will ask you to pick your account again to confirm."
         )
       },

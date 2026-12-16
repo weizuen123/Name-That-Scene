@@ -212,23 +212,41 @@ private fun WrongGuesses(guesses: List<String>) {
 
 @Composable
 private fun GuessField(state: GameUiState, viewModel: GameViewModel) {
+  GuessInput(
+    query = state.query,
+    suggestions = state.suggestions,
+    onQueryChange = viewModel::onQueryChange,
+    onSelect = viewModel::selectSuggestion,
+    onDone = viewModel::guess,
+  )
+}
+
+/** Title box with TMDB suggestions under it. Also used by the Live match screen. */
+@Composable
+internal fun GuessInput(
+  query: String,
+  suggestions: List<MovieSummary>,
+  onQueryChange: (String) -> Unit,
+  onSelect: (MovieSummary) -> Unit,
+  onDone: () -> Unit,
+) {
   // When suggestions arrive, scroll the field and its suggestions into view above the keyboard.
   val guessArea = remember { BringIntoViewRequester() }
-  LaunchedEffect(state.suggestions) {
-    if (state.suggestions.isNotEmpty()) guessArea.bringIntoView()
+  LaunchedEffect(suggestions) {
+    if (suggestions.isNotEmpty()) guessArea.bringIntoView()
   }
   Column(
     Modifier.fillMaxWidth().bringIntoViewRequester(guessArea),
     verticalArrangement = Arrangement.spacedBy(8.dp),
   ) {
     // TextFieldValue so the cursor jumps to the end when a suggestion fills the box.
-    var field by remember { mutableStateOf(TextFieldValue(state.query)) }
-    if (field.text != state.query) field = TextFieldValue(state.query, TextRange(state.query.length))
+    var field by remember { mutableStateOf(TextFieldValue(query)) }
+    if (field.text != query) field = TextFieldValue(query, TextRange(query.length))
     OutlinedTextField(
       value = field,
       onValueChange = {
         field = it
-        if (it.text != state.query) viewModel.onQueryChange(it.text)
+        if (it.text != query) onQueryChange(it.text)
       },
       placeholder = { Text("Which movie is this?", color = Muted) },
       leadingIcon = { Icon(painterResource(R.drawable.ic_search), null, tint = Muted) },
@@ -243,16 +261,16 @@ private fun GuessField(state: GameUiState, viewModel: GameViewModel) {
           cursorColor = Gold,
         ),
       keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-      keyboardActions = KeyboardActions(onDone = { viewModel.guess() }),
+      keyboardActions = KeyboardActions(onDone = { onDone() }),
       modifier = Modifier.fillMaxWidth(),
     )
-    if (state.suggestions.isNotEmpty()) {
+    if (suggestions.isNotEmpty()) {
       Surface(color = Panel, shape = RoundedCornerShape(12.dp)) {
         Column {
-          state.suggestions.forEachIndexed { i, movie ->
+          suggestions.forEachIndexed { i, movie ->
             if (i > 0) HorizontalDivider(color = Line)
             Row(
-              Modifier.fillMaxWidth().clickable { viewModel.selectSuggestion(movie) }.padding(horizontal = 14.dp, vertical = 12.dp)
+              Modifier.fillMaxWidth().clickable { onSelect(movie) }.padding(horizontal = 14.dp, vertical = 12.dp)
             ) {
               Text(movie.title, color = Paper, modifier = Modifier.weight(1f, fill = false))
               movie.year?.let {
@@ -317,7 +335,7 @@ internal fun GoldButton(text: String, onClick: () -> Unit, trailingIcon: Int? = 
 }
 
 @Composable
-private fun ColumnScope.Centered(content: @Composable () -> Unit) {
+internal fun ColumnScope.Centered(content: @Composable () -> Unit) {
   Column(
     Modifier.fillMaxWidth().weight(1f),
     horizontalAlignment = Alignment.CenterHorizontally,

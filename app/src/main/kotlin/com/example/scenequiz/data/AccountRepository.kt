@@ -36,7 +36,8 @@ object FriendCode {
 
 /**
  * Firebase sign-in, player profiles and friends. Firestore layout:
- * - users/{uid}: name, friendCode, days (dates played, so deleting the account can find the scores)
+ * - users/{uid}: name, friendCode, days and weeks (where the player has scores, so deleting the
+ *   account can find them)
  * - users/{uid}/friends/{friendUid}: one doc per friend, written on both sides
  * - friendCodes/{code}: uid
  */
@@ -125,7 +126,8 @@ class AccountRepository(
   }
 
   /**
-   * Deletes the player's scores, friends, friend code and profile, then the Firebase account.
+   * Deletes the player's scores, duels, live matches, friends, friend code and profile, then the
+   * Firebase account.
    * [googleIdToken] comes from a fresh sign-in: Firebase only deletes recently signed-in accounts.
    */
   suspend fun deleteAccount(googleIdToken: String) {
@@ -134,9 +136,15 @@ class AccountRepository(
     val ref = users().document(user.uid)
     val snap = ref.get().await()
     val days = (snap.get("days") as? List<*>).orEmpty().filterIsInstance<String>()
+    val weeks = (snap.get("weeks") as? List<*>).orEmpty().filterIsInstance<String>()
     val friends = friendIds(user.uid)
+    val duels = db.collection(DuelRepository.DUELS).whereArrayContains("members", user.uid).get().await()
+    val matches = db.collection(LiveRepository.MATCHES).whereArrayContains("players", user.uid).get().await()
     val deletes = buildList {
       days.forEach { add(DailyRepository.scoreRef(db, it, user.uid)) }
+      weeks.forEach { add(WeeklyRepository.scoreRef(db, it, user.uid)) }
+      duels.documents.forEach { add(it.reference) }
+      matches.documents.forEach { add(it.reference) }
       friends.forEach {
         add(friendRef(user.uid, it))
         add(friendRef(it, user.uid))

@@ -17,7 +17,7 @@ android {
   namespace = "com.example.scenequiz"
   compileSdk = 36
   defaultConfig {
-    applicationId = "com.wzapp.namethatscene"
+    applicationId = "com.weizuen123.namethatscene"
     minSdk = 24
     targetSdk = 36
     versionCode = 1

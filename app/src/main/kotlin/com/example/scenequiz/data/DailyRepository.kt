@@ -1,6 +1,5 @@
 package com.example.scenequiz.data
 
-import com.example.scenequiz.game.GameRules
 import com.google.firebase.Firebase
 import com.google.firebase.firestore.DocumentReference
 import com.google.firebase.firestore.DocumentSnapshot
@@ -43,29 +42,16 @@ class DailyRepository(
 
   private suspend fun loadOrCreate(date: String): List<Question> {
     val ref = db.collection(DAILY).document(date)
-    ref.get().await().let { if (it.exists()) return parse(it) }
+    ref.get().await().let { if (it.exists()) return SceneSet.fromFirestore(it.get("scenes")) }
 
-    val used = mutableSetOf<Int>()
-    val picked = List(GameRules.TOTAL_ROUNDS) { quiz.nextQuestion(used).also { q -> used += q.movie.id } }
-    val data =
-      mapOf(
-        "scenes" to
-          picked.map {
-            mapOf(
-              "movieId" to it.movie.id,
-              "title" to it.movie.title,
-              "releaseDate" to it.movie.releaseDate,
-              "imageUrl" to it.imageUrl,
-            )
-          },
-        "createdAt" to FieldValue.serverTimestamp(),
-      )
+    val picked = SceneSet.pick(quiz)
+    val data = mapOf("scenes" to SceneSet.toFirestore(picked), "createdAt" to FieldValue.serverTimestamp())
     // Another player may have saved the day's scenes meanwhile: theirs win.
     return db
       .runTransaction { tx ->
         val snap = tx.get(ref)
         if (snap.exists()) {
-          parse(snap)
+          SceneSet.fromFirestore(snap.get("scenes"))
         } else {
           tx.set(ref, data)
           picked
@@ -137,15 +123,6 @@ class DailyRepository(
       finished = snap.getBoolean("finished") == true,
     )
 
-  private fun parse(snap: DocumentSnapshot): List<Question> =
-    (snap.get("scenes") as? List<*>).orEmpty().mapNotNull { item ->
-      val scene = item as? Map<*, *> ?: return@mapNotNull null
-      val id = (scene["movieId"] as? Number)?.toInt() ?: return@mapNotNull null
-      val imageUrl = scene["imageUrl"] as? String ?: return@mapNotNull null
-      val movie = MovieSummary(id = id, title = scene["title"] as? String ?: "", releaseDate = scene["releaseDate"] as? String)
-      Question(movie, imageUrl)
-    }
-
   companion object {
     private const val DAILY = "daily"
     private const val SCORES = "scores"
@@ -155,15 +132,4 @@ class DailyRepository(
     fun scoreRef(db: FirebaseFirestore, date: String, uid: String): DocumentReference =
       db.collection(DAILY).document(date).collection(SCORES).document(uid)
   }
-}
-
-/** Serves the day's fixed scenes in order to the normal game. */
-class DailyQuizRepository(
-  private val scenes: suspend () -> List<Question>,
-  private val searcher: QuizRepository,
-) : QuizRepository {
-  override suspend fun nextQuestion(excludeIds: Set<Int>): Question =
-    scenes().firstOrNull { it.movie.id !in excludeIds } ?: error("Could not load today's scenes. Try again.")
-
-  override suspend fun search(query: String): List<MovieSummary> = searcher.search(query)
 }
