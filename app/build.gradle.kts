@@ -4,6 +4,7 @@ plugins {
   alias(libs.plugins.android.application)
   alias(libs.plugins.compose.compiler)
   alias(libs.plugins.kotlin.serialization)
+  alias(libs.plugins.google.services)
 }
 
 // TMDB key lives in local.properties (not committed): tmdb.api.key=YOUR_KEY
@@ -80,6 +81,16 @@ dependencies {
   implementation(libs.kotlinx.serialization.json)
   implementation(libs.coil.compose)
   implementation(libs.coil.network.okhttp)
+
+  // Firebase: sign-in and Firestore (google-services.json in app/, not committed)
+  implementation(platform(libs.firebase.bom))
+  implementation(libs.firebase.auth)
+  implementation(libs.firebase.firestore)
+  implementation(libs.kotlinx.coroutines.play.services)
+  // Google sign-in through Credential Manager
+  implementation(libs.androidx.credentials)
+  implementation(libs.androidx.credentials.play.services.auth)
+  implementation(libs.googleid)
 
   // Local tests: jUnit, coroutines, Android runner
   testImplementation(libs.junit)

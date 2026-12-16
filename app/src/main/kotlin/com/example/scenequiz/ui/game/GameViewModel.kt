@@ -59,6 +59,8 @@ class GameViewModel(
   mode: GameMode,
   private val repository: QuizRepository,
   totalRounds: Int = GameRules.TOTAL_ROUNDS,
+  /** Called once when the last round ends, e.g. to save a Daily Challenge score. */
+  private val onGameOver: suspend (score: Int, correct: Int) -> Unit = { _, _ -> },
 ) : ViewModel() {
 
   private val _state = MutableStateFlow(GameUiState(mode = mode, totalRounds = totalRounds))
@@ -132,6 +134,15 @@ class GameViewModel(
     if (s.phase !is Phase.RoundOver) return
     if (s.round >= s.totalRounds) {
       _state.update { it.copy(phase = Phase.GameOver) }
+      viewModelScope.launch {
+        try {
+          onGameOver(s.score, s.correctCount)
+        } catch (e: CancellationException) {
+          throw e
+        } catch (e: Exception) {
+          // Saving failed; the score still shows on screen.
+        }
+      }
     } else {
       _state.update { it.copy(round = it.round + 1) }
       loadRound()

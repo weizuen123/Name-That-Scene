@@ -13,21 +13,26 @@ import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.scenequiz.R
+import com.example.scenequiz.data.Profile
 import com.example.scenequiz.game.GameMode
+import com.example.scenequiz.ui.account.AccountState
 import com.example.scenequiz.ui.theme.Gold
 import com.example.scenequiz.ui.theme.Line
 import com.example.scenequiz.ui.theme.MissRed
@@ -35,18 +40,28 @@ import com.example.scenequiz.ui.theme.MissRedBg
 import com.example.scenequiz.ui.theme.Muted
 import com.example.scenequiz.ui.theme.OnGold
 import com.example.scenequiz.ui.theme.Panel
+import com.example.scenequiz.ui.theme.Paper
 import com.example.scenequiz.ui.theme.SceneQuizTheme
 import com.example.scenequiz.ui.theme.marquee
 
 @Composable
-fun HomeScreen(hasApiKey: Boolean, onStart: (GameMode) -> Unit) {
+fun HomeScreen(
+  hasApiKey: Boolean,
+  account: AccountState,
+  accountBusy: Boolean,
+  onStart: (GameMode) -> Unit,
+  onDaily: () -> Unit,
+  onSignIn: () -> Unit,
+  onAccount: () -> Unit,
+  onRetryAccount: () -> Unit,
+) {
   Column(
     Modifier.fillMaxSize()
       .safeDrawingPadding()
       .padding(horizontal = 24.dp, vertical = 16.dp),
     verticalArrangement = Arrangement.spacedBy(14.dp),
   ) {
-    Spacer(Modifier.height(24.dp))
+    AccountButton(account, accountBusy, onSignIn, onAccount, onRetryAccount)
     Row(verticalAlignment = Alignment.CenterVertically) {
       Icon(painterResource(R.drawable.ic_logo), null, tint = Gold, modifier = Modifier.size(64.dp))
       Spacer(Modifier.width(14.dp))
@@ -72,6 +87,18 @@ fun HomeScreen(hasApiKey: Boolean, onStart: (GameMode) -> Unit) {
       featured = true,
       enabled = hasApiKey,
       onClick = { onStart(GameMode.Classic) },
+    )
+    val signedIn = account is AccountState.SignedIn
+    ModeCard(
+      title = "DAILY",
+      body =
+        if (signedIn) "Same 10 scenes for everyone today. One go. Beat your friends."
+        else "Sign in to play today's challenge with friends.",
+      icon = R.drawable.ic_today,
+      featured = false,
+      enabled = hasApiKey && !accountBusy,
+      onClick = if (signedIn) onDaily else onSignIn,
+      borderColor = Gold,
     )
     ModeCard(
       title = "FLASH",
@@ -102,6 +129,7 @@ private fun ModeCard(
   featured: Boolean,
   enabled: Boolean,
   onClick: () -> Unit,
+  borderColor: Color = Line,
 ) {
   val content = if (featured) OnGold else MaterialTheme.colorScheme.onSurface
   Surface(
@@ -110,7 +138,7 @@ private fun ModeCard(
     color = if (featured) Gold else Panel,
     contentColor = content,
     shape = RoundedCornerShape(16.dp),
-    border = if (featured) null else BorderStroke(1.dp, Line),
+    border = if (featured) null else BorderStroke(1.dp, borderColor),
     modifier = Modifier.fillMaxWidth().alpha(if (enabled) 1f else 0.4f),
   ) {
     Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -123,8 +151,44 @@ private fun ModeCard(
   }
 }
 
+/** Top-right: "Sign in", or the player's name leading to their account. */
+@Composable
+private fun AccountButton(
+  account: AccountState,
+  busy: Boolean,
+  onSignIn: () -> Unit,
+  onAccount: () -> Unit,
+  onRetry: () -> Unit,
+) {
+  Row(Modifier.fillMaxWidth().height(48.dp), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
+    when {
+      busy || account == AccountState.Loading ->
+        CircularProgressIndicator(color = Gold, strokeWidth = 2.dp, modifier = Modifier.size(20.dp))
+      account is AccountState.SignedIn ->
+        TextButton(onClick = onAccount) {
+          Icon(painterResource(R.drawable.ic_person), null, tint = Gold, modifier = Modifier.size(20.dp))
+          Spacer(Modifier.width(6.dp))
+          Text(account.profile.name.substringBefore(' '), color = Paper)
+        }
+      account is AccountState.Failed -> TextButton(onClick = onRetry) { Text("Couldn't load account. Retry", color = MissRed) }
+      else -> TextButton(onClick = onSignIn) { Text("Sign in", color = Gold) }
+    }
+  }
+}
+
 @Preview(backgroundColor = 0xFF0E0E10, showBackground = true, showSystemUi = true)
 @Composable
 private fun HomeScreenPreview() {
-  SceneQuizTheme { HomeScreen(hasApiKey = true, onStart = {}) }
+  SceneQuizTheme {
+    HomeScreen(
+      hasApiKey = true,
+      account = AccountState.SignedIn(Profile("uid", "Alex Tan", "ABC234")),
+      accountBusy = false,
+      onStart = {},
+      onDaily = {},
+      onSignIn = {},
+      onAccount = {},
+      onRetryAccount = {},
+    )
+  }
 }

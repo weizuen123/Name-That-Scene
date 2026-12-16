@@ -93,4 +93,18 @@ class GameViewModelTest {
     assertEquals(300, s.score) // Classic: 3 tries, so a first-try hit is 300
     assertEquals(1, s.correctCount)
   }
+
+  @Test
+  fun gameOver_reportsScoreOnce() {
+    val reported = mutableListOf<Pair<Int, Int>>()
+    val vm = GameViewModel(GameMode.Classic, repo, totalRounds = 1, onGameOver = { score, correct -> reported += score to correct })
+
+    vm.selectSuggestion(movies[0])
+    vm.guess()
+    vm.nextRound()
+    vm.nextRound() // already over: must not report again
+
+    assertEquals(Phase.GameOver, vm.state.value.phase)
+    assertEquals(listOf(300 to 1), reported)
+  }
 }

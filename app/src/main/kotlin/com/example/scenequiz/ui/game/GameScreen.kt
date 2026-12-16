@@ -301,7 +301,7 @@ private fun ColumnScope.GameOver(state: GameUiState, onExit: () -> Unit) {
 }
 
 @Composable
-private fun GoldButton(text: String, onClick: () -> Unit, trailingIcon: Int? = null) {
+internal fun GoldButton(text: String, onClick: () -> Unit, trailingIcon: Int? = null) {
   Button(
     onClick = onClick,
     shape = RoundedCornerShape(12.dp),
