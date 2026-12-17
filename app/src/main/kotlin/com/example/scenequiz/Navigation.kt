@@ -1,5 +1,13 @@
 package com.example.scenequiz
 
+import androidx.compose.animation.ContentTransform
+import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.AlertDialog
@@ -72,6 +80,9 @@ fun MainNavigation() {
     // Gives each game entry its own ViewModel, cleared when the entry leaves the back stack.
     entryDecorators =
       listOf(rememberSaveableStateHolderNavEntryDecorator(), rememberViewModelStoreNavEntryDecorator()),
+    transitionSpec = { zoomTransition(forward = true) },
+    popTransitionSpec = { zoomTransition(forward = false) },
+    predictivePopTransitionSpec = { zoomTransition(forward = false) },
     entryProvider =
       entryProvider {
         entry<Home> {
@@ -187,4 +198,19 @@ private fun SignedInOnly(account: AccountState, onSignedOut: () -> Unit, content
     else ->
       Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = Gold) }
   }
+}
+
+private const val ZOOM_MS = 320
+private val ZoomEasing = CubicBezierEasing(0.2f, 0f, 0f, 1f)
+
+/**
+ * Zoom between screens: going forward, the new screen grows in from 85% while the old one
+ * swells slightly and fades; going back plays the same thing in reverse.
+ */
+private fun zoomTransition(forward: Boolean): ContentTransform {
+  val spec = tween<Float>(ZOOM_MS, easing = ZoomEasing)
+  val small = 0.85f
+  val large = 1.08f
+  return (fadeIn(spec) + scaleIn(spec, initialScale = if (forward) small else large)) togetherWith
+    (fadeOut(spec) + scaleOut(spec, targetScale = if (forward) large else small))
 }
