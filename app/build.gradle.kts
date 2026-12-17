@@ -13,6 +13,13 @@ val localProperties = Properties().apply {
 }
 val tmdbApiKey: String = localProperties.getProperty("tmdb.api.key", "")
 
+// Release signing (upload key): environment variables on GitHub Actions, else local.properties:
+//   release.store.file, release.store.password, release.key.alias, release.key.password
+// Neither is committed. Without them, release builds come out unsigned.
+fun releaseSetting(env: String, property: String): String? =
+  System.getenv(env)?.takeIf { it.isNotBlank() } ?: localProperties.getProperty(property)
+val releaseStoreFile = releaseSetting("RELEASE_STORE_FILE", "release.store.file")
+
 android {
   namespace = "com.example.scenequiz"
   compileSdk = 36
@@ -25,8 +32,20 @@ android {
     buildConfigField("String", "TMDB_API_KEY", "\"$tmdbApiKey\"")
   }
 
+  signingConfigs {
+    if (releaseStoreFile != null) {
+      create("release") {
+        storeFile = file(releaseStoreFile)
+        storePassword = releaseSetting("RELEASE_STORE_PASSWORD", "release.store.password")
+        keyAlias = releaseSetting("RELEASE_KEY_ALIAS", "release.key.alias")
+        keyPassword = releaseSetting("RELEASE_KEY_PASSWORD", "release.key.password")
+      }
+    }
+  }
+
   buildTypes {
     release {
+      signingConfig = signingConfigs.findByName("release")
       isMinifyEnabled = false
       proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
     }
