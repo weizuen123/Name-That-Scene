@@ -28,37 +28,6 @@ Signed-in players also get a weekly leaderboard for Classic and Flash, with a Fr
 - Firebase Authentication (Google sign-in through Credential Manager)
 - Cloud Firestore for profiles, friends, scores, duels and live matches
 
-## Setup
-
-1. Clone the repo and open it in Android Studio.
-2. Get a free API key from [TMDB](https://www.themoviedb.org/settings/api) and add it to `local.properties`:
-   ```properties
-   tmdb.api.key=YOUR_TMDB_KEY
-   ```
-3. Create a Firebase project and add an Android app with the package name `com.weizuen123.namethatscene`:
-   - Turn on **Authentication → Google**.
-   - Create a **Firestore** database and publish the rules from [`firestore.rules`](firestore.rules).
-   - Add your debug SHA-1 (Gradle → `signingReport`) to the app's fingerprints.
-   - Download `google-services.json` into the `app/` folder.
-4. Run the app.
-
-`local.properties`, `google-services.json` and keystores are git-ignored. Never commit them.
-
-## Releases
-
-Pushing a tag such as `v1.1` builds a signed AAB and APK on GitHub Actions and attaches them to a GitHub Release ([workflow](.github/workflows/build_on_tag.yml)). The tag must match `versionName` in `app/build.gradle.kts`, and `versionCode` must go up for every Play upload.
-
-The workflow needs these repository secrets:
-
-| Secret | Value |
-|---|---|
-| `TMDB_API_KEY` | TMDB API key |
-| `GOOGLE_SERVICES_JSON_BASE64` | `app/google-services.json`, base64-encoded |
-| `RELEASE_KEYSTORE_BASE64` | Upload keystore, base64-encoded |
-| `RELEASE_STORE_PASSWORD` | Keystore password |
-| `RELEASE_KEY_ALIAS` | Key alias |
-| `RELEASE_KEY_PASSWORD` | Key password |
-
 ## Credits
 
 This product uses the TMDB API but is not endorsed or certified by TMDB. Movie data and images come from [The Movie Database](https://www.themoviedb.org/).
