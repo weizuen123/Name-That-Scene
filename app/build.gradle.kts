@@ -27,8 +27,8 @@ android {
     applicationId = "com.weizuen123.namethatscene"
     minSdk = 24
     targetSdk = 36
-    versionCode = 1
-    versionName = "1.0"
+    versionCode = 2
+    versionName = "1.1"
     buildConfigField("String", "TMDB_API_KEY", "\"$tmdbApiKey\"")
   }
 
