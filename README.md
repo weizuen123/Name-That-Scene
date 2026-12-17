@@ -19,7 +19,15 @@ A movie quiz for Android. You see a still from a film and guess which movie it i
 | **Duel** | Challenge a friend to the same 10 scenes. Each of you plays in your own time. |
 | **Live** | Share a code and race a friend on the same scene. The first right answer takes the round. |
 
-Signed-in players also get a weekly leaderboard for Classic and Flash, with a Friends and an Everyone tab.
+Classic and Flash work without an account. Daily, Duel and Live need you to sign in.
+
+## Accounts and friends
+
+- **Google sign-in.** One tap, no password to make.
+- **Friend code.** Every player gets a 6-character code to share with friends.
+- **Friends list.** Add a friend by their code, and remove them any time.
+- **Weekly leaderboard.** Your best Classic and Flash scores for the week, ranked among your friends or everyone.
+- **Delete account.** Removes your profile, friends, scores, duels and matches.
 
 ## Built with
 
