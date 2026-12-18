@@ -39,6 +39,7 @@ class LiveViewModel(
   private val me: Profile,
   private val repo: LiveRepository,
   private val searcher: QuizRepository,
+  private val now: () -> Long = System::currentTimeMillis,
 ) : ViewModel() {
   private val _state = MutableStateFlow(LiveUiState())
   val state: StateFlow<LiveUiState> = _state.asStateFlow()
@@ -49,6 +50,10 @@ class LiveViewModel(
   private var searchJob: Job? = null
   /** Round whose move-on is already scheduled. */
   private var advancingRound = -1
+  /** Server clock minus this phone's clock, once measured. */
+  private var clockOffset: Long? = null
+  /** Server time the current round started, once the server has set it. */
+  private var roundStartedAt: Long? = null
 
   fun onJoinCodeChange(code: String) = _state.update { it.copy(joinCode = code, error = null) }
 
@@ -67,7 +72,9 @@ class LiveViewModel(
     viewModelScope.launch {
       _state.update { it.copy(working = text, error = null) }
       try {
-        watch(block())
+        val code = block()
+        watch(code)
+        measureClock(code)
       } catch (e: CancellationException) {
         throw e
       } catch (e: Exception) {
@@ -90,6 +97,18 @@ class LiveViewModel(
       }
   }
 
+  private fun measureClock(code: String) {
+    viewModelScope.launch {
+      try {
+        clockOffset = repo.clockOffset(code, me.uid)
+      } catch (e: CancellationException) {
+        throw e
+      } catch (e: Exception) {
+        // Without it the round runs on this phone's clock alone.
+      }
+    }
+  }
+
   private fun onMatch(m: LiveMatch) {
     val newRound = m.status == LiveStatus.Playing && m.round != _state.value.round
     _state.update {
@@ -109,6 +128,9 @@ class LiveViewModel(
         it.copy(working = null, match = m)
       }
     }
+    // The round's start time arrives once the server has set it; a new round drops the old one.
+    if (newRound) roundStartedAt = null
+    m.roundStartedAt?.let { roundStartedAt = it }
     if (newRound) startTimer(m)
     if (m.status != LiveStatus.Playing) {
       timerJob?.cancel()
@@ -127,11 +149,22 @@ class LiveViewModel(
 
   private fun startTimer(m: LiveMatch) {
     timerJob?.cancel()
+    // Count down to the round's shared end time (server clock), so a phone that hears of the
+    // round late gets the same deadline as the other, not a fresh 30 seconds. Until the clock
+    // offset is known, the round runs from when this phone heard of it.
+    val heardAt = now()
+    fun endsAt(): Long {
+      val offset = clockOffset ?: return heardAt + ROUND_SECONDS * 1_000L
+      return heardAt + roundMillisLeft(roundStartedAt, heardAt + offset)
+    }
     timerJob =
       viewModelScope.launch {
-        for (left in ROUND_SECONDS - 1 downTo 0) {
-          delay(1_000)
-          _state.update { it.copy(secondsLeft = left) }
+        while (true) {
+          val left = endsAt() - now()
+          val seconds = ((left + 999) / 1_000).coerceAtLeast(0).toInt()
+          _state.update { it.copy(secondsLeft = seconds) }
+          if (left <= 0) break
+          delay(minOf(1_000L, left - (seconds - 1) * 1_000L))
         }
         safely { repo.markOut(m.code, m.round, me.uid) }
         // The other phone went quiet (closed, offline): move on without it.
@@ -222,5 +255,20 @@ class LiveViewModel(
     private const val RESULT_MS = 3_000L
     private const val STUCK_MS = 10_000L
     private const val SEARCH_DEBOUNCE_MS = 300L
+    /** How far the measured clock may still be off before the round's start time is ignored. */
+    private const val CLOCK_SLACK_MS = 5_000L
+
+    /**
+     * Milliseconds left in a round that started at [startedAt], seen at [now], both in server
+     * time. A round can't still be running past its 30 seconds plus the stuck wait, so a time
+     * outside that range means the clocks don't agree: the round then gets its full time.
+     */
+    internal fun roundMillisLeft(startedAt: Long?, now: Long): Long {
+      val full = ROUND_SECONDS * 1_000L
+      if (startedAt == null) return full
+      val elapsed = now - startedAt
+      if (elapsed < -CLOCK_SLACK_MS || elapsed > full + STUCK_MS + CLOCK_SLACK_MS) return full
+      return (full - elapsed).coerceIn(0, full)
+    }
   }
 }

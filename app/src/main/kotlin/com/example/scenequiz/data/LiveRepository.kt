@@ -4,6 +4,7 @@ import com.google.firebase.Firebase
 import com.google.firebase.firestore.DocumentSnapshot
 import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
+import com.google.firebase.firestore.Source
 import com.google.firebase.firestore.firestore
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
@@ -35,6 +36,8 @@ data class LiveMatch(
   val hostScore: Int,
   val guestScore: Int,
   val leftBy: String?,
+  /** When the current round started, in server time (epoch millis); null until the server has set it. */
+  val roundStartedAt: Long? = null,
 ) {
   val roundOver: Boolean
     get() = winner != null || (guest != null && outs.containsAll(listOf(host, guest)))
@@ -138,6 +141,20 @@ class LiveRepository(
       .await()
   }
 
+  /**
+   * How far the server's clock is ahead of this phone's, in milliseconds: writes a server time
+   * into the match and reads it back. Phone clocks can be off by many seconds.
+   */
+  suspend fun clockOffset(code: String, uid: String): Long? {
+    val ref = match(code)
+    val field = "clock.$uid"
+    val before = System.currentTimeMillis()
+    ref.update(field, FieldValue.serverTimestamp()).await()
+    val after = System.currentTimeMillis()
+    val server = ref.get(Source.SERVER).await().getTimestamp(field)?.toDate()?.time ?: return null
+    return server - (before + after) / 2
+  }
+
   /** Takes the round if nobody has yet. */
   suspend fun claimRound(code: String, round: Int, uid: String) {
     val ref = match(code)
@@ -231,6 +248,8 @@ class LiveRepository(
       hostScore = snap.getLong("hostScore")?.toInt() ?: 0,
       guestScore = snap.getLong("guestScore")?.toInt() ?: 0,
       leftBy = snap.getString("leftBy"),
+      // Not the local estimate: it's on this phone's clock, not the server's.
+      roundStartedAt = snap.getTimestamp("roundStartedAt")?.toDate()?.time,
     )
 
   companion object {

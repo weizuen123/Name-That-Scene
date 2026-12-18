@@ -1,6 +1,7 @@
 package com.example.scenequiz.ui.live
 
 import android.content.Intent
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -20,6 +21,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -29,8 +31,12 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -64,12 +70,17 @@ import com.example.scenequiz.ui.theme.marquee
 fun LiveScreen(viewModel: LiveViewModel, myUid: String, onExit: () -> Unit) {
   val state by viewModel.state.collectAsStateWithLifecycle()
   val match = state.match
+  // Leaving a running match hands the win to the friend, so ask first.
+  val playing = match?.status == LiveStatus.Playing
+  var confirmLeave by remember { mutableStateOf(false) }
+  val close: () -> Unit = { if (playing) { confirmLeave = true } else { onExit() } }
+  BackHandler(enabled = playing) { confirmLeave = true }
 
   Column(
     Modifier.fillMaxSize().safeDrawingPadding().imePadding().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp),
     verticalArrangement = Arrangement.spacedBy(12.dp),
   ) {
-    CloseButton(onExit)
+    CloseButton(close)
     when {
       state.working != null -> Working(state.working!!)
       match == null -> Menu(state, viewModel)
@@ -79,6 +90,26 @@ fun LiveScreen(viewModel: LiveViewModel, myUid: String, onExit: () -> Unit) {
     }
     state.error?.let { Text(it, color = MissRed) }
     Spacer(Modifier.height(16.dp))
+  }
+
+  if (confirmLeave && playing) {
+    AlertDialog(
+      onDismissRequest = { confirmLeave = false },
+      title = { Text("Leave the match?") },
+      text = { Text("${match!!.opponentNameOf(myUid)} wins if you leave now.") },
+      confirmButton = {
+        TextButton(
+          onClick = {
+            confirmLeave = false
+            onExit()
+          }
+        ) {
+          Text("Leave", color = MissRed)
+        }
+      },
+      dismissButton = { TextButton(onClick = { confirmLeave = false }) { Text("Keep playing", color = Paper) } },
+      containerColor = Panel,
+    )
   }
 }
 
