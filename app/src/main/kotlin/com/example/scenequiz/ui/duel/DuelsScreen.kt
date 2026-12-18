@@ -86,7 +86,12 @@ fun DuelsScreen(
       }
       else ->
         state.friends.forEach { friend ->
-          FriendLine(friend, enabled = !state.starting) { viewModel.challenge(friend, onOpenGame) }
+          // A duel this friend sent that the player hasn't played: play that one instead of starting
+          // a second duel with different scenes.
+          val waiting = waitingFrom(state.duels, myUid, friend.uid)
+          FriendLine(friend, waiting = waiting != null, enabled = !state.starting) {
+            if (waiting != null) viewModel.play(waiting, onOpenGame) else viewModel.challenge(friend, onOpenGame)
+          }
         }
     }
 
@@ -100,7 +105,12 @@ fun DuelsScreen(
         enabled = !state.starting,
         onPlay = { viewModel.play(duel, onOpenGame) },
         onRematch = {
-          duel.opponentOf(myUid)?.let { viewModel.challenge(Friend(it, duel.nameOf(it)), onOpenGame) }
+          duel.opponentOf(myUid)?.let { opponent ->
+            // They may have sent a rematch already: play it rather than create another.
+            val waiting = waitingFrom(state.duels, myUid, opponent)
+            if (waiting != null) viewModel.play(waiting, onOpenGame)
+            else viewModel.challenge(Friend(opponent, duel.nameOf(opponent)), onOpenGame)
+          }
         },
       )
     }
@@ -108,18 +118,26 @@ fun DuelsScreen(
   }
 }
 
+/** The oldest duel [friendUid] sent that [myUid] hasn't played yet, if any. [duels] is newest first. */
+private fun waitingFrom(duels: List<Duel>, myUid: String, friendUid: String): Duel? =
+  duels.lastOrNull { it.opponentOf(myUid) == friendUid && myUid !in it.results }
+
+/** A friend with "Duel", or "Play" when they sent a duel the player hasn't played yet. */
 @Composable
-private fun FriendLine(friend: Friend, enabled: Boolean, onChallenge: () -> Unit) {
-  Surface(color = Panel, shape = RoundedCornerShape(12.dp)) {
+private fun FriendLine(friend: Friend, waiting: Boolean, enabled: Boolean, onClick: () -> Unit) {
+  Surface(color = Panel, shape = RoundedCornerShape(12.dp), border = if (waiting) BorderStroke(1.dp, Gold) else null) {
     Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, top = 6.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-      Text(friend.name, color = Paper, modifier = Modifier.weight(1f))
+      Column(Modifier.weight(1f)) {
+        Text(friend.name, color = Paper)
+        if (waiting) Text("Sent you a duel", color = Muted, fontSize = 13.sp)
+      }
       Button(
-        onClick = onChallenge,
+        onClick = onClick,
         enabled = enabled,
         shape = RoundedCornerShape(10.dp),
         colors = ButtonDefaults.buttonColors(containerColor = Gold, contentColor = OnGold),
       ) {
-        Text("Duel")
+        Text(if (waiting) "Play" else "Duel")
       }
     }
   }
