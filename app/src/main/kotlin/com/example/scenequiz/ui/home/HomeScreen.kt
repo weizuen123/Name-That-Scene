@@ -33,6 +33,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.scenequiz.BuildConfig
 import com.example.scenequiz.R
 import com.example.scenequiz.data.Profile
 import com.example.scenequiz.game.GameMode
@@ -125,6 +126,14 @@ fun HomeScreen(
     // Attribution required by the TMDB API terms of use.
     Text(
       "This product uses the TMDB API but is not endorsed or certified by TMDB.",
+      style = MaterialTheme.typography.bodySmall,
+      color = Muted,
+      textAlign = TextAlign.Center,
+      modifier = Modifier.fillMaxWidth(),
+    )
+    // Read from versionName in app/build.gradle.kts, so it updates on each release.
+    Text(
+      "v${BuildConfig.VERSION_NAME}",
       style = MaterialTheme.typography.bodySmall,
       color = Muted,
       textAlign = TextAlign.Center,
